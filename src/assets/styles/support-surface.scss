@@ -1,0 +1,112 @@
+.public-support-page {
+  --support-surface-accent: rgba(15, 107, 255, 0.1);
+}
+
+.public-support-page :is(.n-button, .arco-btn) {
+  min-height: 44px;
+}
+
+.public-support-page :is(.public-support-panel, .public-support-side, .public-support-surface) {
+  box-shadow:
+    0 12px 28px rgba(15, 23, 42, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.public-support-page :is(.public-support-panel, .public-support-side) > * {
+  position: relative;
+  z-index: 1;
+}
+
+.public-support-page .public-support-shell--single .public-support-panel {
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.public-support-page :is(.public-support-shell, .public-support-panel, .public-support-side, .public-support-surface, .public-support-actions) {
+  min-width: 0;
+}
+
+.public-support-page .public-support-title {
+  max-width: 16ch;
+}
+
+.public-support-page .public-support-description {
+  max-width: 64ch;
+}
+
+.public-support-page .public-support-meta-card {
+  min-height: 96px;
+  align-content: start;
+}
+
+.public-support-page .public-support-note {
+  background:
+    linear-gradient(135deg, var(--support-surface-accent), transparent 74%),
+    rgba(255, 255, 255, 0.34);
+}
+
+.public-support-page :is(.public-support-step, .public-support-meta-card, .public-support-note) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.public-support-page .wechat-contact-page__state-panel,
+.public-support-page .not-found-page__panel {
+  justify-items: start;
+}
+
+.public-support-page .wechat-contact-page__state-panel .public-support-actions,
+.public-support-page .not-found-page__actions {
+  width: 100%;
+}
+
+.public-support-page .changelog-page__hero,
+.public-support-page .changelog-page__list-panel,
+.public-support-page .changelog-page__subscribe {
+  min-width: 0;
+}
+
+.public-support-page .support-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 107, 255, 0.16);
+  background: rgba(15, 107, 255, 0.08);
+  color: var(--primary-color);
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.public-support-page .support-chip--accent {
+  background: rgba(0, 163, 137, 0.12);
+  border-color: rgba(0, 163, 137, 0.18);
+  color: var(--secondary-color);
+}
+
+.public-support-page :is(.n-alert, .public-support-inline-alert) {
+  border-radius: 18px;
+  border: 1px solid var(--surface-glass-border);
+  background:
+    linear-gradient(135deg, rgba(15, 107, 255, 0.08), transparent 84%),
+    rgba(255, 255, 255, 0.42);
+}
+
+@media (max-width: 640px) {
+  .public-support-page .public-support-title {
+    max-width: none;
+  }
+
+  .public-support-page .public-support-meta-card {
+    min-height: 0;
+  }
+
+  .public-support-page :is(.public-support-actions, .wechat-contact-page__chips) {
+    align-items: stretch;
+  }
+}

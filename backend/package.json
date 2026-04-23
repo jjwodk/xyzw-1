@@ -1,0 +1,49 @@
+{
+  "name": "xyzw-web-helper-backend",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "init-admin": "node src/scripts/initAdmin.js",
+    "init-admin-mfa": "node src/scripts/initAdminMfa.js",
+    "incident:revoke-all-sessions": "node src/scripts/revokeAllSessions.js",
+    "incident:invalidate-sensitive-codes": "node src/scripts/invalidateSensitiveCodes.js",
+    "test": "NODE_ENV=test JWT_SECRET=test-jwt-secret AES_KEY=test-aes-key CSRF_SECRET=test-csrf-secret INVITE_CODE_PEPPER=test-invite-pepper ACTIVATION_CODE_PEPPER=test-activation-pepper PASSWORD_RESET_CODE_PEPPER=test-password-reset-pepper DB_PATH=./data/test.sqlite.bin BIN_STORAGE_PATH=./data/test-bin node --test"
+  },
+  "engines": {
+    "node": ">=20.19 <23",
+    "npm": ">=10"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "2.0.2",
+    "@resvg/resvg-js": "2.6.2",
+    "better-sqlite3": "12.9.0",
+    "cors": "2.8.6",
+    "dotenv": "16.6.1",
+    "express": "5.2.1",
+    "helmet": "8.1.0",
+    "node-cron": "4.2.1",
+    "otplib": "13.3.0",
+    "pino": "9.13.1",
+    "pino-http": "11.0.0",
+    "prom-client": "15.1.3",
+    "ws": "8.20.0",
+    "zod": "4.1.13"
+  },
+  "overrides": {
+    "axios": "1.15.0",
+    "plain-crypto-js": "0.0.0-blocked",
+    "crypto-js": "4.2.0",
+    "vite": "8.0.8",
+    "esbuild": "0.28.0",
+    "rollup": "4.60.1",
+    "ws": "8.20.0",
+    "express": "5.2.1",
+    "helmet": "8.1.0",
+    "zod": "4.1.13",
+    "better-sqlite3": "12.9.0"
+  },
+  "packageManager": "npm@10.9.8"
+}

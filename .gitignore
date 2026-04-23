@@ -1,0 +1,111 @@
+# Dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+docker/**/*.docker
+docker/**/*.zip
+docker/**/*.tar
+docker/**/*.tar.gz
+docker/**/*.tgz
+
+
+# Production builds
+dist/
+build/
+android/.gradle/
+android/**/build/
+android/local.properties
+android/.release-signing/
+artifacts/
+artifacts/sbom/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+!backend/.env.example
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# IDE
+# 同步vscode工作空间的配置
+# .vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+logs
+*.log
+
+# Runtime data
+pids
+*.pid
+*.seed
+*.pid.lock
+
+# Coverage directory used by tools like istanbul
+coverage/
+
+# nyc test coverage
+.nyc_output
+
+# Dependency directories
+jspm_packages/
+
+# Optional npm cache directory
+.npm
+
+# Optional REPL history
+.node_repl_history
+
+# Output of 'npm pack'
+*.tgz
+
+# Yarn Integrity file
+.yarn-integrity
+
+# Local cache
+.cache/
+
+# Temporary folders
+tmp/
+temp/
+.runtime/
+
+# Local runtime data (do not push)
+backend/data/
+backend/backend/data/
+server/__pycache__/
+*.pyc
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+.github/*
+!.github/workflows/
+.github/workflows/*
+!.github/workflows/security-sca.yml
+!.github/workflows/ci.yml
+!.github/workflows/codeql.yml
+!.github/workflows/dependency-review.yml
+!.github/workflows/sbom.yml
+!.github/workflows/android.yml
+*.bat
+*.exe
+node_modules/
+dist.zip
+*.bin
+bin/
+server/config.json

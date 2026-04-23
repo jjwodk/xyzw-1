@@ -1,0 +1,1919 @@
+<template>
+  <div class="club-warrank-container">
+    <div class="club-warrank-card">
+      <!-- 头部信息区 -->
+      <div class="header-section">
+        <div class="header-left">
+          <img
+            alt="队伍图标"
+            class="header-icon"
+            src="/icons/Ob7pyorzmHiJcbab2c25af264d0758b527bc1b61cc3b.png"
+          >
+          <div class="header-title">
+            <h2>区服榜</h2>
+          </div>
+        </div>
+
+        <!-- 数据统计区 -->
+        <div v-if="topranklist" class="stats-section">
+          <div class="stat-item">
+            <span class="stat-label">查询日期:</span>
+            <NTag type="info">{{ queryDate }}</NTag>
+          </div>
+        </div>
+      </div>
+
+      <!-- 功能操作区 -->
+      <div class="function-section">
+        <div class="function-left"></div>
+        <div class="function-right">
+          <NButton
+            class="action-btn refresh-btn"
+            size="small"
+            :disabled="loading1"
+            @click="topranklistRefresh"
+          >
+            <template #icon>
+              <NIcon><Refresh></Refresh></NIcon>
+            </template>
+            查询
+          </NButton>
+          <NButton
+            class="action-btn export-btn"
+            size="small"
+            type="primary"
+            :disabled="!topranklist || loading1"
+            @click="exportToImage"
+          >
+            <template #icon>
+              <NIcon><Copy></Copy></NIcon>
+            </template>
+            导出图片
+          </NButton>
+        </div>
+      </div>
+
+      <!-- 表格内容区 -->
+      <div class="table-content">
+        <!-- 加载状态 -->
+        <div v-if="loading1" class="loading-state">
+          <NSpin size="large">
+            <template #description> 正在加载区服榜单数据... </template>
+          </NSpin>
+        </div>
+
+        <!-- 区服榜单数据列表 -->
+        <div v-else-if="topranklist" class="table-container">
+          <div ref="exportDom" class="export-container">
+            <!-- 表格标题行 -->
+            <div class="table-header">
+              <div class="table-cell rank">排名</div>
+              <div class="table-cell server">服务器</div>
+              <div class="table-cell avatar">头像</div>
+              <div class="table-cell role-id">玩家ID</div>
+              <div class="table-cell name">玩家名称</div>
+              <div class="table-cell power">战力</div>
+              <div class="table-cell score">关卡</div>
+            </div>
+
+            <!-- 表格数据行 -->
+            <div
+              v-for="(memberData, memberId) in currentPageData"
+              :key="memberId"
+              class="table-row"
+            >
+              <div class="table-cell rank">
+                <div class="rank-container">
+                  <span
+                    v-if="memberData.rank === 1"
+                    class="rank-medal gold"
+                  ></span>
+                  <span
+                    v-else-if="memberData.rank === 2"
+                    class="rank-medal silver"
+                  ></span>
+                  <span
+                    v-else-if="memberData.rank === 3"
+                    class="rank-medal bronze"
+                  ></span>
+                  <span v-else class="rank-number">{{ memberData.rank }}</span>
+                </div>
+              </div>
+              <div class="table-cell server">{{ memberData.serverId }}</div>
+              <div class="table-cell avatar">
+                <img
+                  v-if="memberData.headImg"
+                  class="member-avatar"
+                  :alt="memberData.name"
+                  :src="memberData.headImg"
+                  @error="handleImageError"
+                >
+                <div v-else class="member-avatar-placeholder">
+                  {{ memberData.name?.charAt(0) || "?" }}
+                </div>
+              </div>
+              <div
+                class="table-cell role-id clickable"
+                @click="fetchTargetInfo(memberData.roleId)"
+              >
+                {{ memberData.roleId }}
+              </div>
+              <div class="table-cell name">
+                {{ memberData.name }}
+                <NTag
+                  v-if="memberData.legacy > 0"
+                  class="legacy-tag ml-8"
+                  size="small"
+                  :style="{ '--legacy-bg': legacycolor[memberData.legacy]?.value }"
+                >
+                  {{ legacycolor[memberData.legacy]?.name || "未知" }}
+                </NTag>
+              </div>
+              <div class="table-cell power">{{ memberData.power }}</div>
+              <div class="table-cell score">{{ memberData.score }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 玩家信息模态框 -->
+    <NModal
+      class="modal-w-800"
+      preset="card"
+      title="对手信息"
+      v-model:show="showPlayerInfoModal"
+      :bordered="false"
+      :segmented="{ content: 'soft', footer: 'soft' }"
+      :show-close="false"
+    >
+      <template #header-extra>
+        <span v-if="playerInfo" class="player-id">ID: {{ playerInfo.id }}</span>
+      </template>
+
+      <div v-if="playerInfo" class="player-info-content">
+        <div class="player-info-main">
+          <NAvatar
+            round
+            class="player-avatar"
+            :size="60"
+            :src="playerInfo.headImg"
+          ></NAvatar>
+          <div class="player-info-detail">
+            <h3>
+              {{ playerInfo.name }}
+              <NTag
+                v-if="playerInfo.legacy > 0"
+                class="legacy-tag ml-8"
+                size="small"
+                :style="{ '--legacy-bg': legacycolor[playerInfo.legacy]?.value }"
+              >
+                {{ legacycolor[playerInfo.legacy]?.name || "未知" }}
+              </NTag>
+            </h3>
+            <p>
+              区服: {{ playerInfo.serverName || "未知" }} | 战力:
+              {{ formatPower(playerInfo.power) }}
+            </p>
+            <p>俱乐部: {{ playerInfo.legionName || "无" }}</p>
+            <p>
+              总红数: {{ playerInfo.totalRedCount || 0 }} | 总开孔数:
+              {{ playerInfo.totalHoleCount || 0 }} | 四圣数:
+              {{ playerInfo.holyBeast || 0 }}
+            </p>
+          </div>
+        </div>
+
+        <div class="action-section">
+          <div class="fight-inline">
+            <div class="fight-count-container">
+              <label
+                class="fight-count-label"
+                for="fightCount"
+              >切磋次数:</label>
+              <NInput
+                id="fightCount"
+                class="fight-count-input"
+                max="100"
+                min="1"
+                placeholder="请输入切磋次数"
+                size="small"
+                type="number"
+                v-model:value="fightCount"
+                :step="1"
+                @input="validateFightCount"
+              ></NInput>
+              <div class="fight-count-hint">范围: 1-100</div>
+            </div>
+            <NButton
+              class="mr-8"
+              size="small"
+              type="tertiary"
+              @click="showPlayerInfoModal = false"
+            >
+              关闭
+            </NButton>
+          </div>
+          <NButton
+            type="primary"
+            :disabled="!isFightCountValid"
+            @click="handleDuel"
+          >
+            切磋
+          </NButton>
+        </div>
+
+        <!-- 切磋进度和结果 -->
+        <div v-if="fightProgress.visible" class="fight-progress">
+          <div class="progress-info">
+            <div class="progress-title">切磋进行中</div>
+            <div class="progress-stats">
+              <span>总次数: {{ fightProgress.totalCount }}</span>
+              <span>已完成: {{ fightProgress.completedCount }}</span>
+              <span>剩余: {{ fightProgress.remainingCount }}</span>
+              <span>胜: {{ fightProgress.winCount }}</span>
+              <span>负: {{ fightProgress.lossCount }}</span>
+            </div>
+          </div>
+          <NProgress
+            status="processing"
+            type="line"
+            :percentage="fightProgress.percentage"
+            :show-indicator="false"
+            :stroke-width="8"
+          ></NProgress>
+        </div>
+
+        <!-- 最终结果统计 -->
+        <div v-if="fightResult.visible" class="fight-result">
+          <!-- 结果标题和统计信息 -->
+          <div class="result-header">
+            <h4 class="result-title">切磋结果</h4>
+            <div class="result-summary">
+              <div class="summary-item">
+                <span class="summary-label">总次数：</span>
+                <span class="summary-value">{{ fightResult.totalCount }}</span>
+              </div>
+              <div class="summary-item">
+                <span class="summary-label">胜：</span>
+                <span class="summary-value win">{{
+                  fightResult.winCount
+                }}</span>
+              </div>
+              <div class="summary-item">
+                <span class="summary-label">负：</span>
+                <span class="summary-value loss">{{
+                  fightResult.lossCount
+                }}</span>
+              </div>
+              <div class="summary-item">
+                <span class="summary-label">胜率：</span>
+                <span class="summary-value">{{
+                  (
+                    (fightResult.winCount / fightResult.totalCount)
+                    * 100
+                  ).toFixed(2)
+                }}%</span>
+              </div>
+              <div class="summary-item">
+                <span class="summary-label">我方掉将率：</span>
+                <span class="summary-value">{{
+                  (
+                    (dieStats.ourDieHeroGameCount / fightResult.totalCount)
+                    * 100
+                  ).toFixed(2)
+                }}%</span>
+              </div>
+              <div class="summary-item">
+                <span class="summary-label">敌方掉将率：</span>
+                <span class="summary-value">{{
+                  (
+                    (dieStats.enemyDieHeroGameCount
+                      / fightResult.totalCount)
+                    * 100
+                  ).toFixed(2)
+                }}%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 战斗结果列表 -->
+          <div class="result-list">
+            <div
+              v-for="(battle, index) in fightResult.resultCount"
+              :key="index"
+              class="battle-result-item"
+              :class="[battle.isWin ? 'win' : 'loss']"
+            >
+              <div class="battle-header">
+                <span class="battle-index">第 {{ index + 1 }} 场</span>
+                <NTag size="small" :type="battle.isWin ? 'success' : 'error'">
+                  {{ battle.isWin ? "胜利" : "失败" }}
+                </NTag>
+              </div>
+
+              <div class="battle-details">
+                <div class="battle-side left-side">
+                  <NAvatar
+                    round
+                    class="side-avatar"
+                    :size="32"
+                    :src="battle.leftheadImg"
+                  ></NAvatar>
+                  <div class="side-info">
+                    <span class="side-name">{{
+                      battle.leftName || "未知"
+                    }}</span>
+                    <span class="side-power">战力: {{ battle.leftpower }}</span>
+                    <span class="side-die">掉将: {{ battle.leftDieHero }} 个</span>
+                  </div>
+                </div>
+
+                <div class="battle-vs">VS</div>
+
+                <div class="battle-side right-side">
+                  <NAvatar
+                    round
+                    class="side-avatar"
+                    :size="32"
+                    :src="battle.rightheadImg"
+                  ></NAvatar>
+                  <div class="side-info">
+                    <span class="side-name">{{
+                      battle.rightName || "未知"
+                    }}</span>
+                    <span class="side-power">战力: {{ battle.rightpower }}</span>
+                    <span class="side-die">掉将: {{ battle.rightDieHero }} 个</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="result-actions">
+            <NButton
+              type="primary"
+              @click="resetFightResult"
+            >
+              重新切磋
+            </NButton>
+            <NButton @click="fightResult.visible = false">关闭结果</NButton>
+          </div>
+        </div>
+
+        <div class="player-heroes">
+          <h4>武将阵容</h4>
+          <div
+            v-if="playerInfo.heroList && playerInfo.heroList.length > 0"
+            class="hero-list"
+          >
+            <div
+              v-for="(hero, index) in playerInfo.heroList"
+              :key="hero.heroId || index"
+              class="hero-item"
+              @click="selectHeroInfo(hero)"
+            >
+              <NAvatar
+                round
+                class="cursor-pointer"
+                :size="40"
+                :src="hero.heroAvate"
+              ></NAvatar>
+              <div class="hero-info">
+                <span class="hero-name">{{ hero.heroName }}</span>
+                <div class="hero-stats">
+                  <span>战力: {{ formatPower(hero.power || 0) }}</span>
+                  <span>星级: {{ hero.star || 0 }}</span>
+                  <span>红数: {{ hero.red || 0 }}</span>
+                  <span>开孔: {{ hero.hole || 0 }}</span>
+                  <span :class="hero.HolyBeast ? 'opened' : 'closed'">
+                    {{ hero.HolyBeast ? "已开四圣" : "未开四圣" }}
+                  </span>
+                  <span v-if="hero.HolyBeast">四圣等级: {{ hero.HBlevel || 0 }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div v-else class="empty-heroes">
+            <p>未查询到武将信息</p>
+          </div>
+        </div>
+      </div>
+    </NModal>
+
+    <!-- 武将详情模态框 -->
+    <NModal
+      class="hero-detail-modal modal-w-600"
+      preset="card"
+      size="large"
+      title="武将信息"
+      v-model:show="showHeroModal"
+      :bordered="false"
+      :segmented="{ content: 'soft', footer: 'soft' }"
+      :show-close="true"
+    >
+      <template #header-extra>
+        <span class="hero-id">武将ID: {{ heroModealTemp?.heroId }}</span>
+      </template>
+
+      <div v-if="heroModealTemp" class="hero-modal-content">
+        <div class="hero-modal-header">
+          <div class="hero-modal-avatar">
+            <img
+              v-if="heroModealTemp.heroAvate"
+              :alt="heroModealTemp.heroName"
+              :src="heroModealTemp.heroAvate"
+            >
+            <div v-else class="hero-placeholder">
+              {{ heroModealTemp.heroName?.substring(0, 2) || "?" }}
+            </div>
+          </div>
+          <div class="hero-modal-basic">
+            <h3 class="hero-modal-name">{{ heroModealTemp.heroName }}</h3>
+            <div class="hero-modal-stats">
+              <span class="stat-item">{{
+                formatPower(heroModealTemp.power)
+              }}</span>
+              <span class="stat-item">等级: {{ heroModealTemp.level }}</span>
+              <span class="stat-item">星级: {{ heroModealTemp.star }}</span>
+              <NTag :type="heroModealTemp.HolyBeast ? 'success' : 'warning'">
+                {{ heroModealTemp.HolyBeast ? "已激活" : "未激活" }}
+              </NTag>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-modal-details">
+          <NDescriptions bordered column="3" label-placement="left">
+            <NDescriptionsItem label="战力">
+              {{ formatPower(heroModealTemp.power) }}
+            </NDescriptionsItem>
+            <NDescriptionsItem label="等级">
+              {{ heroModealTemp.level }}
+            </NDescriptionsItem>
+            <NDescriptionsItem label="星级">
+              {{ heroModealTemp.star }}
+            </NDescriptionsItem>
+            <NDescriptionsItem label="开孔数">
+              {{ heroModealTemp.hole }}
+            </NDescriptionsItem>
+            <NDescriptionsItem label="红孔数">
+              {{ heroModealTemp.red }}
+            </NDescriptionsItem>
+            <NDescriptionsItem label="四圣状态">
+              {{ heroModealTemp.HolyBeast ? "已激活" : "未激活" }}
+            </NDescriptionsItem>
+            <NDescriptionsItem
+              v-if="heroModealTemp.HolyBeast"
+              label="四圣等级"
+            >
+              {{ heroModealTemp.HBlevel }}
+            </NDescriptionsItem>
+            <NDescriptionsItem label="鱼灵">
+              {{
+                heroModealTemp?.PearlInfo?.FishInfo?.name != undefined
+                  ? heroModealTemp.PearlInfo?.FishInfo?.name
+                  : "无"
+              }}
+            </NDescriptionsItem>
+            <NDescriptionsItem label="鱼珠技能">
+              {{
+                heroModealTemp?.PearlInfo?.PearlSkill?.name != undefined
+                  ? heroModealTemp.PearlInfo?.PearlSkill?.name
+                  : "无"
+              }}
+            </NDescriptionsItem>
+            <NDescriptionsItem label="鱼灵洗练">
+              <div v-if="heroModealTemp?.PearlInfo?.slotMap?.length > 0">
+                <div
+                  v-for="item in heroModealTemp.PearlInfo.slotMap"
+                  :key="item.id"
+                  class="ModalEquipment"
+                  :style="{ '--equip-color': item.value }"
+                ></div>
+              </div>
+              <div v-else>无</div>
+            </NDescriptionsItem>
+          </NDescriptions>
+        </div>
+
+        <div class="hero-modal-equipment">
+          <h4 class="section-title">装备详情</h4>
+          <div class="equipment-grid">
+            <div class="equipment-item">
+              <span class="equipment-label">武器:</span>
+              <div class="equipment-slots">
+                <div
+                  v-for="(item, idx) in Object.values(
+                    Object.values(heroModealTemp.equipment)[0]?.quenches || {},
+                  )"
+                  :key="idx"
+                  class="equipment-slot"
+                  :class="{ 'red-slot': item.colorId === 6 }"
+                ></div>
+              </div>
+            </div>
+            <div class="equipment-item">
+              <span class="equipment-label">衣服:</span>
+              <div class="equipment-slots">
+                <div
+                  v-for="(item, idx) in Object.values(
+                    Object.values(heroModealTemp.equipment)[1]?.quenches || {},
+                  )"
+                  :key="idx"
+                  class="equipment-slot"
+                  :class="{ 'red-slot': item.colorId === 6 }"
+                ></div>
+              </div>
+            </div>
+            <div class="equipment-item">
+              <span class="equipment-label">头盔:</span>
+              <div class="equipment-slots">
+                <div
+                  v-for="(item, idx) in Object.values(
+                    Object.values(heroModealTemp.equipment)[2]?.quenches || {},
+                  )"
+                  :key="idx"
+                  class="equipment-slot"
+                  :class="{ 'red-slot': item.colorId === 6 }"
+                ></div>
+              </div>
+            </div>
+            <div class="equipment-item">
+              <span class="equipment-label">坐骑:</span>
+              <div class="equipment-slots">
+                <div
+                  v-for="(item, idx) in Object.values(
+                    Object.values(heroModealTemp.equipment)[3]?.quenches || {},
+                  )"
+                  :key="idx"
+                  class="equipment-slot"
+                  :class="{ 'red-slot': item.colorId === 6 }"
+                ></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <template #footer>
+        <NButton @click="showHeroModal = false">关闭</NButton>
+      </template>
+    </NModal>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, ref } from "vue";
+import {
+  NAvatar,
+  NButton,
+  NDescriptions,
+  NDescriptionsItem,
+  NIcon,
+  NInput,
+  NModal,
+  NProgress,
+  NSpin,
+  NTag,
+  useMessage,
+} from "naive-ui/es";
+import { useTokenStore } from "@/stores/tokenStore";
+import { captureWithHtml2canvas } from "@/utils/html2canvasLoader";
+import { downloadCanvasAsImage } from "@/utils/imageExport";
+import { Copy, Refresh } from "@vicons/ionicons5";
+import { gettoday } from "@/utils/clubWarrankUtils";
+import { HERO_DICT, HeroFillInfo, legacycolor } from "@/utils/HeroList";
+import { useClubWarrankDuel } from "@/composables/useClubWarrankDuel";
+
+const props = defineProps({
+  visible: {
+    type: Boolean,
+    default: false,
+  },
+  inline: {
+    type: Boolean,
+    default: false,
+  },
+});
+
+const emit = defineEmits(["update:visible"]);
+
+const message = useMessage();
+const tokenStore = useTokenStore();
+
+const showModal = computed({
+  get: () => props.visible,
+  set: (val) => emit("update:visible", val),
+});
+
+const loading1 = ref(false);
+const topranklist = ref(null);
+const expandedMembers = ref(new Set());
+const exportDom = ref(null);
+const queryDate = ref(gettoday());
+
+// 分页状态
+const currentPage = ref(1);
+const pageSize = ref(100); // 每页100条
+
+// 计算总页数
+const totalPages = computed(() => {
+  if (!topranklist.value)
+    return 0;
+  return Math.ceil(Object.keys(topranklist.value).length / pageSize.value);
+});
+
+// 获取当前页的数据
+const currentPageData = computed(() => {
+  if (!topranklist.value)
+    return {};
+
+  const startIndex = (currentPage.value - 1) * pageSize.value;
+  const endIndex = startIndex + pageSize.value;
+  const entries = Object.entries(topranklist.value);
+
+  // 排序：按排名排序
+  entries.sort((a, b) => a[1].rank - b[1].rank);
+
+  return Object.fromEntries(entries.slice(startIndex, endIndex));
+});
+
+const formatPower = (power) => {
+  if (!power)
+    return "0";
+  if (power >= 100000000) {
+    return `${(power / 100000000).toFixed(2)}亿`;
+  }
+  if (power >= 10000) {
+    return `${(power / 10000).toFixed(2)}万`;
+  }
+  return power.toString();
+};
+
+const formatScore = (score) => {
+  return score.toFixed(0).toString();
+};
+const {
+  dieStats,
+  fetchTargetInfo,
+  fightCount,
+  fightHistory,
+  fightProgress,
+  fightResult,
+  handleDuel,
+  heroModealTemp,
+  isFightCountValid,
+  playerInfo,
+  queryLoading,
+  queryTargetId,
+  resetFightResult,
+  selectHeroInfo,
+  showHeroModal,
+  showPlayerInfoModal,
+} = useClubWarrankDuel({
+  HERO_DICT,
+  HeroFillInfo,
+  formatPower,
+  message,
+  tokenStore,
+});
+
+// 查询
+const fetchtopranklist = async () => {
+  if (!tokenStore.selectedToken) {
+    message.warning("请先选择游戏角色");
+    return;
+  }
+
+  const tokenId = tokenStore.selectedToken.id;
+
+  // 检查WebSocket连接
+  const wsStatus = tokenStore.getWebSocketStatus(tokenId);
+  if (wsStatus !== "connected") {
+    message.error("WebSocket未连接，无法查询战绩");
+    return;
+  }
+
+  loading1.value = true;
+  queryDate.value = gettoday();
+
+  try {
+    const result = await tokenStore.sendMessageWithPromise(
+      tokenId,
+      "rank_getserverrank",
+      {},
+      5000,
+    );
+
+    if (!result.list) {
+      topranklist.value = null;
+      message.warning("未查询到区服榜单数据");
+      return;
+    }
+    const teamData = {};
+    for (const [memberId, memberData] of Object.entries(result.list)) {
+      teamData[memberId] = {
+        serverId: memberData?.serverId || 0,
+        roleId: memberData?.roleId || 0,
+        name: memberData?.name || "",
+        power: formatPower(memberData?.power) || 0,
+        rank: memberData?.rank || 0,
+        score: formatScore(memberData?.score) || 0,
+        legacy: memberData?.legacy?.color || 0,
+        headImg: memberData?.headImg || "",
+      };
+    }
+
+    topranklist.value = teamData;
+    message.success("区服数据加载成功");
+    return teamData;
+  } catch (error) {
+    console.error("查询失败:", error);
+    message.error(`查询失败: ${error.message}`);
+    topranklist.value = null;
+  } finally {
+    loading1.value = false;
+  }
+};
+// 刷新战绩
+const topranklistRefresh = () => {
+  fetchtopranklist();
+};
+
+const exportToImage = async () => {
+  // 校验：确保DOM已正确绑定
+  if (!exportDom.value) {
+    alert("未找到要导出的DOM元素");
+    return;
+  }
+
+  let originalHeight = "";
+  let originalOverflow = "";
+
+  try {
+    // 保存原始样式
+    originalHeight = exportDom.value.style.height;
+    originalOverflow = exportDom.value.style.overflow;
+
+    // 临时调整表格容器高度，确保所有内容可见
+    exportDom.value.style.height = "auto";
+    exportDom.value.style.overflow = "visible";
+
+    // 等待DOM更新
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    // 5. 用html2canvas渲染DOM为Canvas
+    const canvas = await captureWithHtml2canvas(exportDom.value, {
+      scale: 2, // 放大2倍，解决图片模糊问题
+      useCORS: true, // 允许跨域图片（若DOM内有远程图片，需开启）
+      backgroundColor: "#ffffff", // 避免透明背景（默认透明）
+      logging: false, // 关闭控制台日志
+      height: exportDom.value.scrollHeight, // 确保捕获完整高度
+      width: exportDom.value.scrollWidth, // 确保捕获完整宽度
+      windowWidth: exportDom.value.scrollWidth, // 设置窗口宽度
+      windowHeight: exportDom.value.scrollHeight, // 设置窗口高度
+      allowTaint: true, // 允许跨域图片污染画布
+    });
+
+    // 6. Canvas转图片链接并下载
+    const filename = `${queryDate.value.replace("/", "年").replace("/", "月")}日区服榜信息.png`;
+    downloadCanvasAsImage(canvas, filename);
+  } catch (err) {
+    console.error("DOM转图片失败：", err);
+    alert("导出图片失败，请重试");
+  } finally {
+    if (exportDom.value) {
+      exportDom.value.style.height = originalHeight;
+      exportDom.value.style.overflow = originalOverflow;
+    }
+  }
+};
+
+// 处理分页大小改变
+const handlePageSizeChange = (size) => {
+  pageSize.value = size;
+  currentPage.value = 1; // 重置到第一页
+};
+
+// 暴露方法给父组件
+defineExpose({
+  fetchtopranklist,
+});
+
+// Inline 模式：挂载后自动拉取
+onMounted(() => {
+  if (props.inline) {
+    topranklistRefresh();
+  }
+});
+</script>
+
+<style scoped lang="scss">
+.modal-w-800 {
+  width: 800px;
+}
+
+.modal-w-600 {
+  width: 600px;
+}
+
+.mr-8 {
+  margin-right: 8px;
+}
+
+.ml-8 {
+  margin-left: 8px;
+}
+
+.legacy-tag {
+  color: #fff;
+  background-color: var(--legacy-bg);
+}
+
+.fight-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}
+
+// 主容器样式
+.club-warrank-container {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  box-sizing: border-box;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  overflow: hidden;
+}
+
+// 卡片样式
+.club-warrank-card {
+  width: 100%;
+  height: 100%;
+  background: var(--bg-primary);
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+// 头部信息区
+.header-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--spacing-lg);
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border-light);
+  flex-shrink: 0;
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-md);
+  }
+
+  .header-icon {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    border-radius: var(--border-radius-md);
+    background: var(--bg-secondary);
+    padding: var(--spacing-xs);
+    box-sizing: border-box;
+  }
+
+  .header-title {
+    h2 {
+      margin: 0;
+      font-size: var(--font-size-xl);
+      font-weight: var(--font-weight-bold);
+      color: var(--text-primary);
+    }
+  }
+
+  // 数据统计区
+  .stats-section {
+    display: flex;
+    gap: var(--spacing-lg);
+    align-items: center;
+
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-sm);
+
+      .stat-label {
+        font-size: var(--font-size-sm);
+        color: var(--text-secondary);
+        font-weight: var(--font-weight-medium);
+      }
+
+      :deep(.n-tag) {
+        font-size: var(--font-size-sm);
+        padding: 4px 8px;
+      }
+    }
+  }
+}
+
+// 功能操作区
+.function-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--spacing-md) var(--spacing-lg);
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-light);
+  flex-shrink: 0;
+
+  .function-right {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+
+    .action-btn {
+      font-size: var(--font-size-sm);
+      padding: 6px 12px;
+      border-radius: var(--border-radius-sm);
+      transition: all var(--transition-fast);
+
+      &:hover {
+        transform: translateY(-1px);
+        box-shadow: var(--shadow-medium);
+      }
+
+      &.refresh-btn {
+        background: var(--bg-primary);
+        border: 1px solid var(--border-medium);
+      }
+
+      &.export-btn {
+        background: var(--primary-color);
+        color: white;
+
+        &:hover {
+          background: var(--primary-color-hover);
+        }
+      }
+    }
+  }
+}
+
+// 表格内容区
+.table-content {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-primary);
+  height: calc(100% - 200px);
+
+  // 加载状态
+  .loading-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    background: var(--bg-primary);
+    height: 100%;
+
+    :deep(.n-spin) {
+      font-size: var(--font-size-lg);
+
+      .n-spin-description {
+        font-size: var(--font-size-sm);
+        color: var(--text-secondary);
+      }
+    }
+  }
+
+  // 表格容器
+  .table-container {
+    flex: 1;
+    overflow: auto;
+    background: var(--bg-primary);
+    height: 100%;
+
+    // 滚动条样式
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg-secondary);
+      border-radius: var(--border-radius-sm);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-medium);
+      border-radius: var(--border-radius-sm);
+
+      &:hover {
+        background: var(--border-dark);
+      }
+    }
+
+    // 表格标题行
+    .table-header {
+      display: flex;
+      background: linear-gradient(
+        180deg,
+        var(--bg-secondary) 0%,
+        var(--bg-primary) 100%
+      );
+      border-bottom: 2px solid var(--border-medium);
+      font-weight: var(--font-weight-bold);
+      color: var(--text-primary);
+      font-size: var(--font-size-sm);
+      padding: var(--spacing-xs) var(--spacing-sm);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+
+      // 确保所有标题头居中对齐
+      .table-cell {
+        justify-content: center;
+      }
+    }
+
+    // 表格数据行
+    .table-row {
+      display: flex;
+      align-items: center;
+      padding: var(--spacing-xs) var(--spacing-sm);
+      border-bottom: 1px solid var(--border-light);
+      transition: all var(--transition-fast);
+      background: var(--bg-primary);
+
+      &:hover {
+        background: var(--bg-secondary);
+        transform: translateX(2px);
+        box-shadow: inset 3px 0 0 var(--primary-color);
+      }
+
+      &:last-child {
+        border-bottom: none;
+      }
+    }
+
+    // 表格单元格
+    .table-cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 var(--spacing-xs);
+      font-size: var(--font-size-sm);
+      color: var(--text-primary);
+
+      // 单元格宽度分配
+      &.rank {
+        width: 90px;
+        min-width: 90px;
+        font-weight: var(--font-weight-bold);
+        color: var(--text-primary);
+        padding: 4px 8px;
+
+        .rank-container {
+          position: relative;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 100%;
+          height: 100%;
+          padding: 4px 0;
+        }
+
+        .rank-medal {
+          position: relative;
+          width: 36px;
+          height: 36px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: bold;
+          font-size: var(--font-size-base);
+          color: white;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+          margin: 0 6px;
+
+          &::before {
+            content: attr(data-rank);
+          }
+
+          &.gold {
+            background: linear-gradient(135deg, #ffd700 0%, #ffa500 100%);
+
+            &::before {
+              content: "1";
+            }
+          }
+
+          &.silver {
+            background: linear-gradient(135deg, #c0c0c0 0%, #a9a9a9 100%);
+
+            &::before {
+              content: "2";
+            }
+          }
+
+          &.bronze {
+            background: linear-gradient(135deg, #cd7f32 0%, #b87333 100%);
+
+            &::before {
+              content: "3";
+            }
+          }
+        }
+
+        .rank-number {
+          font-size: var(--font-size-base);
+          font-weight: var(--font-weight-bold);
+          color: var(--text-primary);
+          margin: 0 6px;
+        }
+      }
+
+      &.server {
+        width: 80px;
+        min-width: 80px;
+      }
+
+      &.avatar {
+        width: 60px;
+        min-width: 60px;
+
+        .member-avatar {
+          width: 40px;
+          height: 40px;
+          border-radius: 50%;
+          object-fit: cover;
+          border: 1px solid var(--border-light);
+        }
+
+        .member-avatar-placeholder {
+          width: 40px;
+          height: 40px;
+          border-radius: 50%;
+          background: var(--bg-secondary);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: bold;
+          color: var(--text-secondary);
+          border: 1px solid var(--border-light);
+        }
+      }
+
+      &.role-id {
+        width: 120px;
+        min-width: 120px;
+
+        &.clickable {
+          cursor: pointer;
+          color: var(--primary-color);
+          text-decoration: underline;
+
+          &:hover {
+            color: var(--primary-color-hover);
+          }
+        }
+      }
+
+      &.name {
+        width: 150px;
+        min-width: 150px;
+        font-weight: var(--font-weight-medium);
+      }
+
+      &.power {
+        width: 100px;
+        min-width: 100px;
+        color: var(--warning-color);
+      }
+
+      &.score {
+        width: 100px;
+        min-width: 100px;
+        color: var(--primary-color);
+        font-weight: bold;
+      }
+    }
+  }
+
+  // 分页控件
+  .pagination-container {
+    display: flex;
+    justify-content: center;
+    padding: var(--spacing-md);
+    background: var(--bg-primary);
+    border-top: 1px solid var(--border-light);
+  }
+}
+
+// 模态框样式
+.player-info-content {
+  padding: 20px;
+}
+
+.player-info-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.player-avatar {
+  border: 2px solid var(--primary-color);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.player-info-detail h3 {
+  margin: 0 0 8px 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.player-info-detail p {
+  margin: 0 0 4px 0;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.action-section {
+  margin: 15px 0;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.fight-count-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+}
+
+.fight-count-label {
+  font-size: var(--font-size-sm);
+  color: var(--text-primary);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.fight-count-input {
+  width: 100px;
+}
+
+.fight-count-hint {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.fight-count-error {
+  font-size: var(--font-size-xs);
+  color: var(--error-color);
+  margin-left: 4px;
+}
+
+.fight-progress {
+  margin: 15px 0;
+  padding: 15px;
+  background: var(--bg-secondary);
+  border-radius: var(--border-radius-sm);
+  border: 1px solid var(--border-light);
+}
+
+.progress-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.progress-title {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-primary);
+}
+
+.progress-stats {
+  display: flex;
+  gap: 15px;
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.fight-result {
+  margin: 15px 0;
+  padding: 15px;
+  background: var(--bg-secondary);
+  border-radius: var(--border-radius-sm);
+  border: 1px solid var(--border-light);
+}
+
+.fight-result h4 {
+  margin: 0 0 12px 0;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-bold);
+}
+
+.result-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+}
+
+.result-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: var(--font-size-sm);
+}
+
+.result-label {
+  color: var(--text-secondary);
+}
+
+.result-value {
+  font-weight: var(--font-weight-medium);
+  color: var(--text-primary);
+}
+
+.result-value.win {
+  color: var(--success-color);
+}
+
+.result-value.loss {
+  color: var(--error-color);
+}
+
+.result-actions {
+  margin-top: 15px;
+  display: flex;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border-light);
+}
+
+/* 武将详情模态框样式 */
+.hero-detail-modal {
+  .hero-modal-content {
+    padding: 20px 0;
+  }
+
+  .hero-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+
+  .hero-modal-avatar {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    background: var(--bg-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 2px solid var(--border-light);
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .hero-placeholder {
+      font-size: 36px;
+      font-weight: var(--font-weight-bold);
+      color: var(--text-secondary);
+    }
+  }
+
+  .hero-modal-basic {
+    flex: 1;
+  }
+
+  .hero-modal-name {
+    margin: 0 0 10px 0;
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-bold);
+  }
+
+  .hero-modal-stats {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+
+    .stat-item {
+      padding: 4px 8px;
+      background: var(--bg-secondary);
+      border-radius: var(--border-radius-sm);
+      border: 1px solid var(--border-light);
+    }
+  }
+
+  .hero-modal-details {
+    margin-bottom: 20px;
+
+    :deep(.n-descriptions) {
+      font-size: var(--font-size-sm);
+
+      .n-descriptions-item-label {
+        font-weight: var(--font-weight-medium);
+        color: var(--text-primary);
+      }
+
+      .n-descriptions-item-content {
+        color: var(--text-secondary);
+      }
+    }
+  }
+
+  .hero-modal-equipment {
+    margin-top: 20px;
+  }
+
+  .section-title {
+    margin: 0 0 15px 0;
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-bold);
+  }
+
+  .equipment-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+  }
+
+  .equipment-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .equipment-label {
+    font-size: var(--font-size-sm);
+    color: var(--text-primary);
+    font-weight: var(--font-weight-medium);
+    width: 60px;
+  }
+
+  .equipment-slots {
+    display: flex;
+    gap: 6px;
+  }
+
+  .equipment-slot {
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--border-light);
+    border-radius: var(--border-radius-sm);
+    background: var(--bg-secondary);
+  }
+
+  .equipment-slot.red-slot {
+    background: var(--error-color);
+    border-color: var(--error-color);
+  }
+
+  /* 鱼灵洗练颜色块 */
+  .ModalEquipment {
+    width: 16px;
+    height: 16px;
+    background-color: var(--equip-color);
+    border-radius: 50%;
+    margin-right: 4px;
+    display: inline-block;
+    vertical-align: middle;
+  }
+}
+
+/* 切磋结果显示样式 */
+.fight-result {
+  margin: 15px 0;
+  padding: 15px;
+  background: var(--bg-secondary);
+  border-radius: var(--border-radius-sm);
+  border: 1px solid var(--border-light);
+}
+
+.result-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 15px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.result-title {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+}
+
+.result-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, max-content));
+  gap: 10px 18px;
+  font-size: var(--font-size-sm);
+  width: 100%;
+}
+
+.summary-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.summary-label {
+  color: var(--text-secondary);
+}
+
+.summary-value {
+  font-weight: var(--font-weight-medium);
+  color: var(--text-primary);
+}
+
+.summary-value.win {
+  color: var(--success-color);
+}
+
+.summary-value.loss {
+  color: var(--error-color);
+}
+
+.result-list {
+  margin-bottom: 15px;
+}
+
+.battle-result-item {
+  margin-bottom: 10px;
+  padding: 12px;
+  background: var(--bg-primary);
+  border-radius: var(--border-radius-sm);
+  border: 1px solid var(--border-light);
+  border-left: 4px solid var(--border-light);
+  transition: all var(--transition-fast);
+}
+
+.battle-result-item.win {
+  border-left-color: var(--success-color);
+  background: rgba(var(--success-color-rgb), 0.03);
+}
+
+/* 武将详情模态框样式 */
+.hero-detail-modal {
+  .hero-modal-content {
+    padding: 20px 0;
+  }
+
+  .hero-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+
+  .hero-modal-avatar {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    background: var(--bg-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 2px solid var(--border-light);
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .hero-placeholder {
+      font-size: 36px;
+      font-weight: var(--font-weight-bold);
+      color: var(--text-secondary);
+    }
+  }
+
+  .hero-modal-basic {
+    flex: 1;
+  }
+
+  .hero-modal-name {
+    margin: 0 0 10px 0;
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-bold);
+  }
+
+  .hero-modal-stats {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+
+    .stat-item {
+      padding: 4px 8px;
+      background: var(--bg-secondary);
+      border-radius: var(--border-radius-sm);
+      border: 1px solid var(--border-light);
+    }
+  }
+
+  .hero-modal-details {
+    margin-bottom: 20px;
+
+    :deep(.n-descriptions) {
+      font-size: var(--font-size-sm);
+
+      .n-descriptions-item-label {
+        font-weight: var(--font-weight-medium);
+        color: var(--text-primary);
+      }
+
+      .n-descriptions-item-content {
+        color: var(--text-secondary);
+      }
+    }
+  }
+
+  .hero-modal-equipment {
+    margin-top: 20px;
+  }
+
+  .section-title {
+    margin: 0 0 15px 0;
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-bold);
+  }
+
+  .equipment-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+  }
+
+  .equipment-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .equipment-label {
+    font-size: var(--font-size-sm);
+    color: var(--text-primary);
+    font-weight: var(--font-weight-medium);
+    width: 60px;
+  }
+
+  .equipment-slots {
+    display: flex;
+    gap: 6px;
+  }
+
+  .equipment-slot {
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--border-light);
+    border-radius: var(--border-radius-sm);
+    background: var(--bg-secondary);
+  }
+
+  .equipment-slot.red-slot {
+    background: var(--error-color);
+    border-color: var(--error-color);
+  }
+
+  /* 鱼灵洗练颜色块 */
+  .ModalEquipment {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    margin-right: 4px;
+    display: inline-block;
+    vertical-align: middle;
+  }
+}
+
+.battle-result-item.loss {
+  border-left-color: var(--error-color);
+  background: rgba(var(--error-color-rgb), 0.03);
+}
+
+.battle-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.battle-index {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-primary);
+}
+
+.battle-details {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.battle-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+}
+
+.side-avatar {
+  flex-shrink: 0;
+}
+
+.side-info {
+  flex: 1;
+  font-size: var(--font-size-sm);
+}
+
+.side-name {
+  display: block;
+  font-weight: var(--font-weight-medium);
+  color: var(--text-primary);
+  margin-bottom: 3px;
+}
+
+.side-power {
+  display: block;
+  color: var(--text-secondary);
+  margin-bottom: 2px;
+}
+
+.side-die {
+  display: block;
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.battle-vs {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-secondary);
+  margin: 0 10px;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .result-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .result-summary {
+    gap: 10px;
+  }
+
+  .battle-details {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .battle-side {
+    width: 100%;
+  }
+
+  .battle-vs {
+    align-self: center;
+    margin: 5px 0;
+    transform: rotate(90deg);
+  }
+}
+
+.player-heroes {
+  margin-top: 20px;
+}
+
+.player-heroes h4 {
+  margin: 0 0 12px 0;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-bold);
+}
+
+.hero-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.hero-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--bg-secondary);
+  padding: 12px 16px;
+  border-radius: var(--border-radius-sm);
+  border: 1px solid var(--border-light);
+  transition: all var(--transition-fast);
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-sm);
+    border-color: var(--primary-color);
+  }
+}
+
+.hero-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.hero-name {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.hero-stats span {
+  padding: 2px 6px;
+  background: var(--bg-primary);
+  border-radius: var(--border-radius-full);
+  border: 1px solid var(--border-light);
+}
+
+.hero-stats span.opened {
+  background: rgba(var(--success-color-rgb), 0.1);
+  color: var(--success-color);
+  border-color: var(--success-color);
+}
+
+.hero-stats span.closed {
+  background: rgba(var(--warning-color-rgb), 0.1);
+  color: var(--warning-color);
+  border-color: var(--warning-color);
+}
+
+.empty-heroes {
+  background: var(--bg-secondary);
+  padding: 30px;
+  border-radius: var(--border-radius-sm);
+  border: 1px solid var(--border-light);
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.player-id {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+</style>
